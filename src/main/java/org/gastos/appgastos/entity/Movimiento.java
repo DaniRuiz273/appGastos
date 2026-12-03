@@ -11,6 +11,7 @@ public class Movimiento {
     private String metodoPago;
     private int idCuenta;
     private int idCategoria;
+    private String nombreCategoria;
 
     public Movimiento() {}
 
@@ -100,6 +101,10 @@ public class Movimiento {
     public void setIdCategoria(int idCategoria) {
         this.idCategoria = idCategoria;
     }
+
+    public String getNombreCategoria() { return this.nombreCategoria; }
+
+    public void setNombreCategoria(String nombreCategoria) { this.nombreCategoria = nombreCategoria; }
 
     @Override
     public String toString() {
