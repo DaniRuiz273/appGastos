@@ -5,6 +5,8 @@ module org.gastos.appgastos {
     requires java.xml.bind;
 
     opens org.gastos.appgastos to javafx.fxml;
+    opens org.gastos.appgastos.controllers to javafx.fxml;
+    opens org.gastos.appgastos.entity to javafx.base;
     opens org.gastos.appgastos.dataAccess to java.xml.bind;
 
     exports org.gastos.appgastos;
