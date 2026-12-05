@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.sql.Statement;
 
 public class UsuarioDAO {
     private static final String SQL_GET_ALL = "SELECT * FROM usuario";
@@ -149,5 +150,51 @@ public class UsuarioDAO {
             }
         }
         return true;
+    }
+
+    /**
+     * Crea un usuario y su cuenta a la vez. Si falla alguna de las dos inserciones,
+     * no se guarda ninguna (rollback).
+     * @param u
+     * @param saldoInicial
+     * @return
+     */
+    public boolean registrar(Usuario u, double saldoInicial) throws SQLException {
+        Connection conn = ConnectionBD.getConnection();
+        if (conn == null) {
+            return false;
+        }
+        try {
+            conn.setAutoCommit(false);
+            int idUsuario = 0;
+            try (PreparedStatement ps = conn.prepareStatement(SQL_SAVE, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, u.getNombre());
+                ps.setString(2, u.getEmail());
+                ps.setString(3, u.getPassword());
+                if (ps.executeUpdate() == 0) {
+                    conn.rollback();
+                    return false;
+                }
+                ResultSet rs = ps.getGeneratedKeys();
+                if (rs.next()) {
+                    idUsuario = rs.getInt(1);
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement("INSERT INTO cuenta (saldo_actual, idUsuario) VALUES (?, ?)")) {
+                ps.setDouble(1, saldoInicial);
+                ps.setInt(2, idUsuario);
+                if (ps.executeUpdate() == 0) {
+                    conn.rollback();
+                    return false;
+                }
+            }
+            conn.commit();
+            return true;
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(true);
+        }
     }
 }
