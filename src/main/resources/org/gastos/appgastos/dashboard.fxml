@@ -1,14 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import java.lang.*?>
-<?import java.util.*?>
-<?import javafx.scene.*?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
 
-<AnchorPane xmlns="http://javafx.com/javafx"
-            xmlns:fx="http://javafx.com/fxml"
-            fx:controller="CONTROLLER_NAME"
-            prefHeight="400.0" prefWidth="600.0">
+<VBox prefHeight="480.0" prefWidth="880.0" spacing="20.0" style="-fx-background-color: white;" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:controller="org.gastos.appgastos.controllers.DashboardController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+    <children>
+        <HBox spacing="20.0">
+            <children>
+                <VBox alignment="CENTER" prefWidth="400.0" spacing="5.0" style="-fx-background-color: #e0f7fa; -fx-background-radius: 8;">
+                    <padding>
+                        <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+                    </padding>
+                    <children>
+                        <Label style="-fx-text-fill: #607d8b;" text="Total ingresos" />
+                        <Label fx:id="lblIngresos" style="-fx-font-size: 24px; -fx-text-fill: #00838f;" />
+                    </children>
+                </VBox>
+                <VBox alignment="CENTER" prefWidth="400.0" spacing="5.0" style="-fx-background-color: #e0f7fa; -fx-background-radius: 8;">
+                    <padding>
+                        <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+                    </padding>
+                    <children>
+                        <Label style="-fx-text-fill: #607d8b;" text="Total gastos" />
+                        <Label fx:id="lblGastos" style="-fx-font-size: 24px; -fx-text-fill: #00838f;" />
+                    </children>
+                </VBox>
+            </children>
+        </HBox>
 
-</AnchorPane>
+        <Label style="-fx-font-size: 18px; -fx-text-fill: #00838f;" text="Últimos movimientos" />
+        <TableView fx:id="tablaMovimientos" prefHeight="200.0">
+            <columns>
+                <TableColumn fx:id="colConcepto" prefWidth="250.0" text="Concepto" />
+                <TableColumn fx:id="colCategoria" prefWidth="200.0" text="Categoría" />
+                <TableColumn fx:id="colFecha" prefWidth="200.0" text="Fecha" />
+                <TableColumn fx:id="colCantidad" prefWidth="150.0" text="Cantidad" />
+            </columns>
+        </TableView>
+
+        <Label style="-fx-font-size: 18px; -fx-text-fill: #00838f;" text="Metas de ahorro" />
+        <VBox fx:id="contenedorMetas" spacing="8.0" />
+    </children>
+</VBox>
