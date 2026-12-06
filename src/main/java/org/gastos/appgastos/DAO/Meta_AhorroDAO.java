@@ -11,6 +11,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -23,19 +24,19 @@ public class Meta_AhorroDAO {
     private static final String SQL_FIND_BY_ID = "SELECT idMeta, nombre, cantidad_objetivo, cantidad_actual, fecha_limite, idCuenta FROM meta_ahorro WHERE idMeta = ?";
     private static final String SQL_ADD = "INSERT INTO meta_ahorro (nombre, cantidad_objetivo, cantidad_actual, fecha_limite, idCuenta) VALUES (?, ?, 0, ?, ?)";
     private static final String SQL_UPDATE = "UPDATE meta_ahorro SET nombre = ?, cantidad_objetivo = ?, fecha_limite = ? WHERE idMeta = ? AND idCuenta = ? AND cantidad_actual <= ?";
-    private static final String SQL_DELETE = "DELETE FROM meta_ahorro WHERE idMeta = ? AND idCuenta = ? AND NOT EXISTS (SELECT 1 FROM aportacion_meta a WHERE a.idMeta = ?)";
+    private static final String SQL_DELETE = "DELETE FROM meta_ahorro WHERE idMeta = ? AND idCuenta = ?";
+    private static final String SQL_COUNT_APORTACIONES = "SELECT COUNT(*) FROM aportacion_meta WHERE idMeta = ?";
 
     // Pasos de la aportación
     private static final String SQL_ADD_MOVIMIENTO = "INSERT INTO movimiento (concepto, cantidad, fecha, es_fijo, metodo_pago, idCuenta, idCategoria) VALUES (?, ?, ?, FALSE, ?, ?, ?)";
-    private static final String SQL_ULTIMO_MOVIMIENTO = "SELECT MAX(idMovimiento) FROM movimiento WHERE idCuenta = ?";
     private static final String SQL_RESTAR_SALDO = "UPDATE cuenta SET saldo_actual = saldo_actual - ? WHERE idCuenta = ? AND saldo_actual >= ?";
     private static final String SQL_ADD_APORTACION = "INSERT INTO aportacion_meta (idMovimiento, idMeta, cantidad_asignada) VALUES (?, ?, ?)";
     private static final String SQL_SUMAR_META = "UPDATE meta_ahorro SET cantidad_actual = cantidad_actual + ? WHERE idMeta = ? AND cantidad_actual + ? <= cantidad_objetivo";
 
-    // Historial de aportaciones de una meta
-    private static final String SQL_APORTACIONES = "SELECT a.idMovimiento, a.idMeta, a.cantidad_asignada, m.fecha, m.concepto " +
-            "FROM aportacion_meta a JOIN movimiento m ON a.idMovimiento = m.idMovimiento " +
-            "WHERE a.idMeta = ? ORDER BY m.fecha DESC, m.idMovimiento DESC";
+    // Historial de aportaciones de una meta (JOIN entre aportacion_meta y movimiento)
+    private static final String SQL_APORTACIONES =  "SELECT a.idMovimiento, a.idMeta, a.cantidad_asignada, m.fecha, m.concepto " +
+                                                    "FROM aportacion_meta a JOIN movimiento m ON a.idMovimiento = m.idMovimiento " +
+                                                    "WHERE a.idMeta = ? ORDER BY m.fecha DESC, m.idMovimiento DESC";
 
     private final CategoriaDAO categoriaDAO = new CategoriaDAO();
 
@@ -98,7 +99,7 @@ public class Meta_AhorroDAO {
     /**
      * Método con el que añadimos una nueva meta de ahorro a la cuenta indicada en la propia meta.
      * Siempre empieza con cantidad_actual = 0, porque el dinero solo entra con aportaciones.
-     * Control de integridad: cuenta y nombre obligatorios, objetivo mayor que 0 y fecha límite no pasada.
+     * cuenta y nombre obligatorios, objetivo mayor que 0 y fecha límite no pasada.
      * @param meta Meta que vamos a añadir
      * @return Devuelve false si no se ha añadido o true si se ha añadido correctamente
      */
@@ -126,7 +127,7 @@ public class Meta_AhorroDAO {
 
     /**
      * Método con el que actualizamos el nombre, el objetivo y la fecha límite de una meta (no toca la cantidad actual).
-     * Control: la meta debe ser de la cuenta indicada y el objetivo no puede quedar por debajo de lo ya ahorrado.
+     * la meta debe ser de la cuenta indicada y el objetivo no puede quedar por debajo de lo ya ahorrado.
      * @param meta Meta con los datos nuevos (con su id y su cuenta)
      * @return Devuelve false si no se ha actualizado o true si se ha actualizado correctamente
      */
@@ -155,7 +156,7 @@ public class Meta_AhorroDAO {
 
     /**
      * Método con el que eliminamos una meta de ahorro de una cuenta.
-     * Control: no se puede borrar una meta con aportaciones, porque ese dinero ya se restó
+     * no se puede borrar una meta con aportaciones, porque ese dinero ya se restó
      * del saldo de la cuenta y se perdería su rastro.
      * @param idMeta Id de la meta a eliminar
      * @param idCuenta Id de la cuenta a la que pertenece la meta
@@ -163,11 +164,10 @@ public class Meta_AhorroDAO {
      */
     public boolean delete(int idMeta, int idCuenta) {
         boolean deleted = false;
-        if ((idMeta > 0) && (idCuenta > 0)) {
+        if ((idMeta > 0) && (idCuenta > 0) && (contarAportaciones(idMeta) == 0)) {
             try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_DELETE)) {
                 ps.setInt(1, idMeta);
                 ps.setInt(2, idCuenta);
-                ps.setInt(3, idMeta);
                 deleted = ps.executeUpdate() > 0;
             } catch (SQLException e) {
                 throw new RuntimeException(e);
@@ -177,7 +177,7 @@ public class Meta_AhorroDAO {
     }
 
     /**
-     * Método con el que aportamos dinero a una meta de ahorro. Se hace en una única
+     * Método con el que aportamos dinero a una meta de ahorro (flujo "Forma A"). Se hace en una única
      * TRANSACCIÓN con los 4 pasos, cada uno en su propio método:
      * 1. addMovimientoAportacion: inserta un MOVIMIENTO de tipo GASTO con la categoría "Ahorro a Meta".
      * 2. restarSaldo: resta la cantidad al saldo de la cuenta (solo si hay saldo suficiente).
@@ -201,26 +201,22 @@ public class Meta_AhorroDAO {
             try {
                 con.setAutoCommit(false);
 
-                // Paso 1: movimiento de tipo GASTO
-                if (addMovimientoAportacion(idCuenta, categoria.getIdCategoria(), meta.getNombre(), cantidad)) {
-                    int idMovimiento = getUltimoIdMovimiento(idCuenta);
+                // Paso 1: movimiento de tipo GASTO (devuelve su id, o 0 si no se ha insertado)
+                int idMovimiento = addMovimientoAportacion(idCuenta, categoria.getIdCategoria(), meta.getNombre(), cantidad);
 
-                    // Pasos 2, 3 y 4: saldo de la cuenta, tabla intermedia y cantidad de la meta
-                    if ((idMovimiento > 0) && restarSaldo(idCuenta, cantidad)
-                            && addAportacion(idMovimiento, idMeta, cantidad) && sumarCantidad(idMeta, cantidad)) {
-                        con.commit();
-                        aportada = true;
-                    }
-                }
-
-                if (!aportada) {
+                // Pasos 2, 3 y 4: saldo de la cuenta, tabla intermedia y cantidad de la meta
+                if ((idMovimiento > 0) && restarSaldo(idCuenta, cantidad)
+                        && addAportacion(idMovimiento, idMeta, cantidad) && sumarCantidad(idMeta, cantidad)) {
+                    con.commit();
+                    aportada = true;
+                } else {
                     con.rollback();
                 }
+                con.setAutoCommit(true);
             } catch (RuntimeException e) {
                 con.rollback();
-                throw e;
-            } finally {
                 con.setAutoCommit(true);
+                throw e;
             }
         }
         return aportada;
@@ -233,36 +229,21 @@ public class Meta_AhorroDAO {
      * @param idCategoria Id de la categoría "Ahorro a Meta"
      * @param nombreMeta Nombre de la meta, para el concepto del movimiento
      * @param cantidad Cantidad aportada
-     * @return Devuelve false si no se ha insertado o true si se ha insertado correctamente
+     * @return Devuelve el id del movimiento insertado o 0 si no se ha insertado
      */
-    public boolean addMovimientoAportacion(int idCuenta, int idCategoria, String nombreMeta, double cantidad) {
-        boolean added = false;
-        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_ADD_MOVIMIENTO)) {
+    public int addMovimientoAportacion(int idCuenta, int idCategoria, String nombreMeta, double cantidad) {
+        int idMovimiento = 0;
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_ADD_MOVIMIENTO, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, "Aportación a meta: " + nombreMeta);
             ps.setDouble(2, cantidad);
             ps.setDate(3, Date.valueOf(LocalDate.now()));
             ps.setString(4, METODO_PAGO_APORTACION);
             ps.setInt(5, idCuenta);
             ps.setInt(6, idCategoria);
-            added = ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
-        }
-        return added;
-    }
-
-    /**
-     * Obtiene el id del último movimiento de una cuenta (el recién insertado en la transacción de aportar).
-     * @param idCuenta Id de la cuenta
-     * @return Devuelve el id del último movimiento o 0 si la cuenta no tiene movimientos
-     */
-    public int getUltimoIdMovimiento(int idCuenta) {
-        int idMovimiento = 0;
-        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_ULTIMO_MOVIMIENTO)) {
-            ps.setInt(1, idCuenta);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                idMovimiento = rs.getInt(1);
+            ps.executeUpdate();
+            ResultSet keys = ps.getGeneratedKeys();
+            if (keys.next()) {
+                idMovimiento = keys.getInt(1);
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -357,5 +338,24 @@ public class Meta_AhorroDAO {
             throw new RuntimeException(e);
         }
         return aportaciones;
+    }
+
+    /**
+     * Método con el que contamos las aportaciones que ha recibido una meta (para el control de integridad de delete)
+     * @param idMeta Id de la meta
+     * @return Devuelve el número de aportaciones (0 si no tiene ninguna)
+     */
+    public int contarAportaciones(int idMeta) {
+        int total = 0;
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_COUNT_APORTACIONES)) {
+            ps.setInt(1, idMeta);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                total = rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return total;
     }
 }
