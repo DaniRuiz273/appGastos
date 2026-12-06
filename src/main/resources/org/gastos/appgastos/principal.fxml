@@ -1,14 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import java.lang.*?>
-<?import java.util.*?>
-<?import javafx.scene.*?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
 
-<AnchorPane xmlns="http://javafx.com/javafx"
-            xmlns:fx="http://javafx.com/fxml"
-            fx:controller="CONTROLLER_NAME"
-            prefHeight="400.0" prefWidth="600.0">
-
-</AnchorPane>
+<BorderPane prefHeight="600.0" prefWidth="900.0" style="-fx-background-color: white;" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:controller="org.gastos.appgastos.controllers.PrincipalController">
+    <top>
+        <VBox>
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="30.0" style="-fx-background-color: #b2ebf2;">
+                    <padding>
+                        <Insets bottom="10.0" left="20.0" right="20.0" top="10.0" />
+                    </padding>
+                    <children>
+                        <Label fx:id="lblUsuario" style="-fx-text-fill: #004d5a; -fx-font-size: 16px;" />
+                        <Label fx:id="lblCuenta" style="-fx-text-fill: #004d5a; -fx-font-size: 16px;" />
+                        <Label fx:id="lblSaldo" style="-fx-text-fill: #004d5a; -fx-font-size: 16px;" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button onAction="#onSalir" style="-fx-background-color: white; -fx-text-fill: #004d5a;" text="Salir" />
+                    </children>
+                </HBox>
+                <HBox spacing="10.0">
+                    <padding>
+                        <Insets bottom="10.0" left="20.0" right="20.0" top="10.0" />
+                    </padding>
+                    <children>
+                        <Button onAction="#onResumen" style="-fx-background-color: #e0f7fa; -fx-text-fill: #004d5a;" text="Resumen" />
+                        <Button onAction="#onMovimientos" style="-fx-background-color: #e0f7fa; -fx-text-fill: #004d5a;" text="Movimientos" />
+                        <Button onAction="#onMetas" style="-fx-background-color: #e0f7fa; -fx-text-fill: #004d5a;" text="Metas" />
+                        <Button onAction="#onCategorias" style="-fx-background-color: #e0f7fa; -fx-text-fill: #004d5a;" text="Categorías" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </top>
+    <center>
+        <StackPane fx:id="contenido" />
+    </center>
+</BorderPane>
