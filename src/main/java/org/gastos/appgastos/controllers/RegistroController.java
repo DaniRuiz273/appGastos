@@ -26,7 +26,7 @@ public class RegistroController {
     private TextField txtSaldo;
     /**
      * Se ejecuta al pulsar "Registrarse": valida los datos, crea el usuario y su cuenta
-     * a la vez y, si todo va bien, vuelve al login.
+     * a la vez y, si todo va bien, vuelve al login..
      */
     @FXML
     private void onRegistrar() {
