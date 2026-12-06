@@ -10,63 +10,53 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MovimientoDAO {
-    private static final String SQL_FILTRAR_BASE =  "SELECT m.*, c.nombre AS nombreCategoria FROM movimiento m " +
-                                                    "JOIN categoria c ON m.idCategoria = c.idCategoria WHERE m.idCuenta = ?";
-    private static final String SQL_FIND_BY_ID = "SELECT * FROM movimiento WHERE idMovimiento = ?";
-    private static final String SQL_TOTAL_POR_TIPO = "SELECT COALESCE(SUM(m.cantidad), 0) FROM movimiento m " +
-                                                    "JOIN categoria c ON m.idCategoria = c.idCategoria WHERE m.idCuenta = ? AND c.tipo = ?";
+    // Base de las consultas de lectura: movimientos de una cuenta con el nombre de su categoría (JOIN)
+    private static final String SQL_SELECT = "SELECT m.idMovimiento, m.concepto, m.cantidad, m.fecha, m.es_fijo, m.metodo_pago, m.idCategoria, c.nombre AS nombreCategoria " +
+            "FROM movimiento m JOIN categoria c ON m.idCategoria = c.idCategoria WHERE m.idCuenta = ?";
+    private static final String SQL_ORDEN = " ORDER BY m.fecha DESC, m.idMovimiento DESC";
+
+    private static final String SQL_FIND_BY_CUENTA = SQL_SELECT + SQL_ORDEN;
+    private static final String SQL_FIND_BY_CONCEPTO = SQL_SELECT + " AND m.concepto LIKE ?" + SQL_ORDEN;
+    private static final String SQL_FIND_BY_TIPO = SQL_SELECT + " AND c.tipo = ?" + SQL_ORDEN;
+    private static final String SQL_FIND_BY_CATEGORIA = SQL_SELECT + " AND m.idCategoria = ?" + SQL_ORDEN;
+    private static final String SQL_FIND_BY_FIJO = SQL_SELECT + " AND m.es_fijo = ?" + SQL_ORDEN;
+    private static final String SQL_ULTIMOS = SQL_SELECT + SQL_ORDEN + " LIMIT ?";
+    private static final String SQL_FIND_BY_ID = "SELECT idMovimiento, concepto, cantidad, fecha, es_fijo, metodo_pago, idCuenta, idCategoria FROM movimiento WHERE idMovimiento = ?";
+    private static final String SQL_TOTAL_POR_TIPO = "SELECT SUM(m.cantidad) FROM movimiento m JOIN categoria c ON m.idCategoria = c.idCategoria WHERE m.idCuenta = ? AND c.tipo = ?";
     private static final String SQL_ADD = "INSERT INTO movimiento (concepto, cantidad, fecha, es_fijo, metodo_pago, idCuenta, idCategoria) VALUES (?, ?, ?, ?, ?, ?, ?)";
     private static final String SQL_UPDATE = "UPDATE movimiento SET concepto = ?, cantidad = ?, fecha = ?, es_fijo = ?, metodo_pago = ?, idCategoria = ? WHERE idMovimiento = ?";
     private static final String SQL_DELETE = "DELETE FROM movimiento WHERE idMovimiento = ?";
-    private static final String SQL_UPDATE_SALDO = "UPDATE cuenta SET saldo_actual = saldo_actual + ? WHERE idCuenta = ?";
+    // Suma (o resta, si la cantidad es negativa) al saldo de la cuenta, pero solo si el saldo resultante no queda negativo
+    private static final String SQL_UPDATE_SALDO = "UPDATE cuenta SET saldo_actual = saldo_actual + ? WHERE idCuenta = ? AND saldo_actual + ? >= 0";
 
     private final CategoriaDAO categoriaDAO = new CategoriaDAO();
 
     /**
-     * Lista los movimientos de una cuenta con filtros opcionales (JOIN con categoria).
-     * Un filtro a null significa "sin filtrar por eso". Con todos a null devuelve todos los movimientos.
-     * @param idCuenta Cuenta del usuario
-     * @param concepto Texto que debe contener el concepto
-     * @param tipo INGRESO o GASTO
-     * @param idCategoria Categoría concreta
-     * @param esFijo true = solo fijos, false = solo puntuales
-     * @return Movimientos ordenados del más reciente al más antiguo
+     * Método con el que listamos todos los movimientos de una cuenta (JOIN con categoria para traer su nombre)
+     * @param idCuenta Id de la cuenta del usuario
+     * @return Devuelve una lista con los movimientos del más reciente al más antiguo (vacía si no hay ninguno)
      */
-    public List<Movimiento> filtrar(int idCuenta, String concepto, TipoCategoria tipo, Integer idCategoria, Boolean esFijo) {
+    public List<Movimiento> findByCuenta(int idCuenta) {
+        Movimiento movimiento;
         List<Movimiento> movimientos = new ArrayList<>();
-        StringBuilder sql = new StringBuilder(SQL_FILTRAR_BASE);
-        List<Object> parametros = new ArrayList<>();
-        parametros.add(idCuenta);
-        if (concepto != null && !concepto.isBlank()) {
-            sql.append(" AND m.concepto LIKE ?");
-            parametros.add("%" + concepto.trim() + "%");
-        }
-        if (tipo != null) {
-            sql.append(" AND c.tipo = ?");
-            parametros.add(tipo.name());
-        }
-        if (idCategoria != null) {
-            sql.append(" AND m.idCategoria = ?");
-            parametros.add(idCategoria);
-        }
-        if (esFijo != null) {
-            sql.append(" AND m.es_fijo = ?");
-            parametros.add(esFijo);
-        }
-        sql.append(" ORDER BY m.fecha DESC, m.idMovimiento DESC");
-        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(sql.toString())) {
-            for (int i = 0; i < parametros.size(); i++) {
-                ps.setObject(i + 1, parametros.get(i));
-            }
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_FIND_BY_CUENTA)) {
+            ps.setInt(1, idCuenta);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
-                Movimiento movimiento = new Movimiento(rs.getInt("idMovimiento"), rs.getString("concepto"),
-                        rs.getDouble("cantidad"), rs.getDate("fecha").toLocalDate(), rs.getBoolean("es_fijo"),
-                        rs.getString("metodo_pago"), idCuenta, rs.getInt("idCategoria"));
+                int idMovimiento = rs.getInt("idMovimiento");
+                String conceptoBD = rs.getString("concepto");
+                double cantidad = rs.getDouble("cantidad");
+                LocalDate fecha = rs.getDate("fecha").toLocalDate();
+                boolean fijoBD = rs.getBoolean("es_fijo");
+                String metodoPago = rs.getString("metodo_pago");
+                int idCategoriaBD = rs.getInt("idCategoria");
+                movimiento = new Movimiento(idMovimiento, conceptoBD, cantidad, fecha, fijoBD, metodoPago, idCuenta, idCategoriaBD);
                 movimiento.setNombreCategoria(rs.getString("nombreCategoria"));
                 movimientos.add(movimiento);
             }
@@ -77,21 +67,176 @@ public class MovimientoDAO {
     }
 
     /**
-     * Últimos movimientos de una cuenta (tabla rápida del Resumen).
-     * @param idCuenta Cuenta del usuario
-     * @param limite Cuántos devolver (5 en el Resumen)
+     * Método con el que buscamos los movimientos de una cuenta cuyo concepto contenga un texto
+     * @param idCuenta Id de la cuenta del usuario
+     * @param concepto Texto que debe contener el concepto (si es null o vacío, devuelve todos)
+     * @return Devuelve una lista con los movimientos encontrados (vacía si no hay ninguno)
      */
-    public List<Movimiento> getUltimos(int idCuenta, int limite) {
-        return filtrar(idCuenta, null, null, null, null).stream().limit(limite).toList();
+    public List<Movimiento> findByConcepto(int idCuenta, String concepto) {
+        Movimiento movimiento;
+        List<Movimiento> movimientos = new ArrayList<>();
+        String filtro = "";
+        if (concepto != null) {
+            filtro = concepto.trim();
+        }
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_FIND_BY_CONCEPTO)) {
+            ps.setInt(1, idCuenta);
+            ps.setString(2, "%" + filtro + "%");
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                int idMovimiento = rs.getInt("idMovimiento");
+                String conceptoBD = rs.getString("concepto");
+                double cantidad = rs.getDouble("cantidad");
+                LocalDate fecha = rs.getDate("fecha").toLocalDate();
+                boolean fijoBD = rs.getBoolean("es_fijo");
+                String metodoPago = rs.getString("metodo_pago");
+                int idCategoriaBD = rs.getInt("idCategoria");
+                movimiento = new Movimiento(idMovimiento, conceptoBD, cantidad, fecha, fijoBD, metodoPago, idCuenta, idCategoriaBD);
+                movimiento.setNombreCategoria(rs.getString("nombreCategoria"));
+                movimientos.add(movimiento);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return movimientos;
     }
 
     /**
-     * Suma de las cantidades de una cuenta por tipo de categoría (tarjetas Total Ingresos / Total Gastos).
-     * @return Suma total, 0 si no hay movimientos
+     * Método con el que filtramos los movimientos de una cuenta por tipo de categoría (JOIN con categoria)
+     * @param idCuenta Id de la cuenta del usuario
+     * @param tipo INGRESO o GASTO
+     * @return Devuelve una lista con los movimientos de ese tipo (vacía si no hay ninguno)
+     */
+    public List<Movimiento> findByTipo(int idCuenta, TipoCategoria tipo) {
+        Movimiento movimiento;
+        List<Movimiento> movimientos = new ArrayList<>();
+        if (tipo != null) {
+            try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_FIND_BY_TIPO)) {
+                ps.setInt(1, idCuenta);
+                ps.setString(2, tipo.name());
+                ResultSet rs = ps.executeQuery();
+                while (rs.next()) {
+                    int idMovimiento = rs.getInt("idMovimiento");
+                    String conceptoBD = rs.getString("concepto");
+                    double cantidad = rs.getDouble("cantidad");
+                    LocalDate fecha = rs.getDate("fecha").toLocalDate();
+                    boolean fijoBD = rs.getBoolean("es_fijo");
+                    String metodoPago = rs.getString("metodo_pago");
+                    int idCategoriaBD = rs.getInt("idCategoria");
+                    movimiento = new Movimiento(idMovimiento, conceptoBD, cantidad, fecha, fijoBD, metodoPago, idCuenta, idCategoriaBD);
+                    movimiento.setNombreCategoria(rs.getString("nombreCategoria"));
+                    movimientos.add(movimiento);
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return movimientos;
+    }
+
+    /**
+     * Método con el que filtramos los movimientos de una cuenta por una categoría concreta
+     * @param idCuenta Id de la cuenta del usuario
+     * @param idCategoria Id de la categoría
+     * @return Devuelve una lista con los movimientos de esa categoría (vacía si no hay ninguno)
+     */
+    public List<Movimiento> findByCategoria(int idCuenta, int idCategoria) {
+        Movimiento movimiento;
+        List<Movimiento> movimientos = new ArrayList<>();
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_FIND_BY_CATEGORIA)) {
+            ps.setInt(1, idCuenta);
+            ps.setInt(2, idCategoria);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                int idMovimiento = rs.getInt("idMovimiento");
+                String conceptoBD = rs.getString("concepto");
+                double cantidad = rs.getDouble("cantidad");
+                LocalDate fecha = rs.getDate("fecha").toLocalDate();
+                boolean fijoBD = rs.getBoolean("es_fijo");
+                String metodoPago = rs.getString("metodo_pago");
+                int idCategoriaBD = rs.getInt("idCategoria");
+                movimiento = new Movimiento(idMovimiento, conceptoBD, cantidad, fecha, fijoBD, metodoPago, idCuenta, idCategoriaBD);
+                movimiento.setNombreCategoria(rs.getString("nombreCategoria"));
+                movimientos.add(movimiento);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return movimientos;
+    }
+
+    /**
+     * Método con el que filtramos los movimientos de una cuenta por si son fijos o puntuales
+     * @param idCuenta Id de la cuenta del usuario
+     * @param esFijo true para los fijos, false para los puntuales
+     * @return Devuelve una lista con los movimientos que cumplen el filtro (vacía si no hay ninguno)
+     */
+    public List<Movimiento> findByFijo(int idCuenta, boolean esFijo) {
+        Movimiento movimiento;
+        List<Movimiento> movimientos = new ArrayList<>();
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_FIND_BY_FIJO)) {
+            ps.setInt(1, idCuenta);
+            ps.setBoolean(2, esFijo);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                int idMovimiento = rs.getInt("idMovimiento");
+                String conceptoBD = rs.getString("concepto");
+                double cantidad = rs.getDouble("cantidad");
+                LocalDate fecha = rs.getDate("fecha").toLocalDate();
+                boolean fijoBD = rs.getBoolean("es_fijo");
+                String metodoPago = rs.getString("metodo_pago");
+                int idCategoriaBD = rs.getInt("idCategoria");
+                movimiento = new Movimiento(idMovimiento, conceptoBD, cantidad, fecha, fijoBD, metodoPago, idCuenta, idCategoriaBD);
+                movimiento.setNombreCategoria(rs.getString("nombreCategoria"));
+                movimientos.add(movimiento);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return movimientos;
+    }
+
+    /**
+     * Método con el que obtenemos los últimos movimientos de una cuenta (tabla rápida del Resumen)
+     * @param idCuenta Id de la cuenta del usuario
+     * @param limite Cuántos movimientos devolver (5 en el Resumen)
+     * @return Devuelve una lista con los últimos movimientos, del más reciente al más antiguo
+     */
+    public List<Movimiento> getUltimos(int idCuenta, int limite) {
+        Movimiento movimiento;
+        List<Movimiento> movimientos = new ArrayList<>();
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_ULTIMOS)) {
+            ps.setInt(1, idCuenta);
+            ps.setInt(2, limite);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                int idMovimiento = rs.getInt("idMovimiento");
+                String conceptoBD = rs.getString("concepto");
+                double cantidad = rs.getDouble("cantidad");
+                LocalDate fecha = rs.getDate("fecha").toLocalDate();
+                boolean fijoBD = rs.getBoolean("es_fijo");
+                String metodoPago = rs.getString("metodo_pago");
+                int idCategoriaBD = rs.getInt("idCategoria");
+                movimiento = new Movimiento(idMovimiento, conceptoBD, cantidad, fecha, fijoBD, metodoPago, idCuenta, idCategoriaBD);
+                movimiento.setNombreCategoria(rs.getString("nombreCategoria"));
+                movimientos.add(movimiento);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return movimientos;
+    }
+
+    /**
+     * Método con el que sumamos las cantidades de una cuenta por tipo de categoría
+     * (tarjetas de Total Ingresos y Total Gastos)
+     * @param idCuenta Id de la cuenta del usuario
+     * @param tipo INGRESO o GASTO
+     * @return Devuelve la suma total (0 si no hay movimientos, porque getDouble devuelve 0 cuando el valor es NULL)
      */
     public double getTotalPorTipo(int idCuenta, TipoCategoria tipo) {
         double total = 0;
-        if (idCuenta > 0 && tipo != null) {
+        if (tipo != null) {
             try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_TOTAL_POR_TIPO)) {
                 ps.setInt(1, idCuenta);
                 ps.setString(2, tipo.name());
@@ -107,67 +252,89 @@ public class MovimientoDAO {
     }
 
     /**
-     * Busca un movimiento por su id.
-     * @return El movimiento o null si no existe
+     * Método con el que buscamos un movimiento por su id
+     * @param idMovimiento Id del movimiento a buscar
+     * @return Devuelve todos los datos del movimiento buscado o null si no lo encuentra
      */
     public Movimiento findById(int idMovimiento) {
         Movimiento movimiento = null;
-        if (idMovimiento > 0) {
-            try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_FIND_BY_ID)) {
-                ps.setInt(1, idMovimiento);
-                ResultSet rs = ps.executeQuery();
-                if (rs.next()) {
-                    movimiento = new Movimiento(idMovimiento, rs.getString("concepto"), rs.getDouble("cantidad"),
-                            rs.getDate("fecha").toLocalDate(), rs.getBoolean("es_fijo"), rs.getString("metodo_pago"),
-                            rs.getInt("idCuenta"), rs.getInt("idCategoria"));
-                }
-            } catch (SQLException e) {
-                throw new RuntimeException(e);
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_FIND_BY_ID)) {
+            ps.setInt(1, idMovimiento);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                String concepto = rs.getString("concepto");
+                double cantidad = rs.getDouble("cantidad");
+                LocalDate fecha = rs.getDate("fecha").toLocalDate();
+                boolean esFijo = rs.getBoolean("es_fijo");
+                String metodoPago = rs.getString("metodo_pago");
+                int idCuenta = rs.getInt("idCuenta");
+                int idCategoria = rs.getInt("idCategoria");
+                movimiento = new Movimiento(idMovimiento, concepto, cantidad, fecha, esFijo, metodoPago, idCuenta, idCategoria);
             }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
         }
         return movimiento;
     }
 
     /**
-     * Inserta un movimiento y actualiza el saldo de la cuenta en la misma TRANSACCIÓN:
-     * si falla cualquiera de los dos pasos se hace rollback y no cambia nada.
-     * Integridad: datos obligatorios, cantidad > 0, categoría existente y distinta de "Ahorro a Meta"
-     * (esa solo la crea el flujo de aportaciones a metas).
-     * @return true si se insertó, false si los datos no son válidos
+     * Método con el que añadimos un movimiento y actualizamos el saldo de la cuenta en una única TRANSACCIÓN:
+     * o se hacen las dos cosas o no se hace ninguna (si algo falla, rollback).
+     * Control de integridad: datos obligatorios, cantidad mayor que 0, categoría existente y distinta de "Ahorro a Meta"
+     * (esa solo la crea el flujo de aportaciones a metas) y el saldo de la cuenta nunca puede quedar negativo.
+     * Si se añade, se rellena el id generado en el movimiento.
+     * @param movimiento Movimiento que vamos a añadir
+     * @return Devuelve false si no se ha añadido (datos no válidos o saldo insuficiente) o true si se ha añadido correctamente
+     * @throws SQLException Si falla la transacción, después de haber hecho el rollback
      */
-    public boolean add(Movimiento movimiento) {
+    public boolean add(Movimiento movimiento) throws SQLException {
         boolean added = false;
-
-        if (esValido(movimiento) && movimiento.getIdCuenta() > 0) {
+        if ((movimiento != null) && (movimiento.getConcepto() != null) && (!movimiento.getConcepto().isBlank())
+                && (movimiento.getCantidad() > 0) && (movimiento.getFecha() != null)
+                && (movimiento.getMetodoPago() != null) && (!movimiento.getMetodoPago().isBlank())
+                && (movimiento.getIdCuenta() > 0) && (movimiento.getIdCategoria() > 0)) {
             Categoria categoria = this.categoriaDAO.findById(movimiento.getIdCategoria());
 
-            if (categoria != null && !esAhorroMeta(categoria)) {
+            if ((categoria != null) && (!CategoriaDAO.NOMBRE_AHORRO_META.equalsIgnoreCase(categoria.getNombre()))) {
+                // Un gasto resta al saldo y un ingreso suma
+                double efecto = movimiento.getCantidad();
+                if (categoria.getTipo() == TipoCategoria.GASTO) {
+                    efecto = -efecto;
+                }
                 Connection con = ConnectionBD.getConnection();
-
-                try (PreparedStatement psMov = con.prepareStatement(SQL_ADD);
-                     PreparedStatement psSaldo = con.prepareStatement(SQL_UPDATE_SALDO)) {
+                try (PreparedStatement psSaldo = con.prepareStatement(SQL_UPDATE_SALDO);
+                     PreparedStatement psMov = con.prepareStatement(SQL_ADD, Statement.RETURN_GENERATED_KEYS)) {
 
                     con.setAutoCommit(false);
-                    psMov.setString(1, movimiento.getConcepto().trim());
-                    psMov.setDouble(2, movimiento.getCantidad());
-                    psMov.setDate(3, Date.valueOf(movimiento.getFecha()));
-                    psMov.setBoolean(4, movimiento.isEsFijo());
-                    psMov.setString(5, movimiento.getMetodoPago().trim());
-                    psMov.setInt(6, movimiento.getIdCuenta());
-                    psMov.setInt(7, movimiento.getIdCategoria());
-                    psMov.executeUpdate();
 
-                    psSaldo.setDouble(1, efecto(categoria.getTipo(), movimiento.getCantidad()));
+                    // Paso 1: actualizar el saldo (si quedara negativo, no cambia ninguna fila)
+                    psSaldo.setDouble(1, efecto);
                     psSaldo.setInt(2, movimiento.getIdCuenta());
-                    psSaldo.executeUpdate();
+                    psSaldo.setDouble(3, efecto);
 
-                    con.commit();
-                    added = true;
+                    if (psSaldo.executeUpdate() == 1) {
+                        // Paso 2: insertar el movimiento
+                        psMov.setString(1, movimiento.getConcepto().trim());
+                        psMov.setDouble(2, movimiento.getCantidad());
+                        psMov.setDate(3, Date.valueOf(movimiento.getFecha()));
+                        psMov.setBoolean(4, movimiento.isEsFijo());
+                        psMov.setString(5, movimiento.getMetodoPago().trim());
+                        psMov.setInt(6, movimiento.getIdCuenta());
+                        psMov.setInt(7, movimiento.getIdCategoria());
+                        psMov.executeUpdate();
+                        ResultSet keys = psMov.getGeneratedKeys();
+                        if (keys.next()) {
+                            movimiento.setIdMovimiento(keys.getInt(1));
+                        }
+
+                        con.commit();
+                        added = true;
+                    }
+                    con.setAutoCommit(true);
                 } catch (SQLException e) {
-                    deshacer(con);
-                    throw new RuntimeException(e);
-                } finally {
-                    restaurarAutoCommit(con);
+                    con.rollback();
+                    con.setAutoCommit(true);
+                    throw e;
                 }
             }
         }
@@ -175,46 +342,70 @@ public class MovimientoDAO {
     }
 
     /**
-     * Actualiza un movimiento y corrige el saldo con la diferencia (nuevo efecto - antiguo efecto),
-     * todo en una TRANSACCIÓN. No se puede cambiar la cuenta ni tocar movimientos de "Ahorro a Meta".
-     * @return true si se actualizó, false si no existe o no cumple las reglas
+     * Método con el que actualizamos un movimiento y corregimos el saldo con la diferencia
+     * (efecto nuevo - efecto antiguo), todo en una única TRANSACCIÓN.
+     * Control de integridad: no se puede cambiar la cuenta, no se pueden tocar los movimientos de "Ahorro a Meta"
+     * ni pasar un movimiento a esa categoría, y el saldo de la cuenta nunca puede quedar negativo.
+     * @param movimiento Movimiento con los datos nuevos (con su id)
+     * @return Devuelve false si no se ha actualizado (no existe, datos no válidos o saldo insuficiente) o true si se ha actualizado correctamente
+     * @throws SQLException Si falla la transacción, después de haber hecho el rollback
      */
-    public boolean update(Movimiento movimiento) {
+    public boolean update(Movimiento movimiento) throws SQLException {
         boolean updated = false;
-        if (esValido(movimiento) && movimiento.getIdMovimiento() > 0) {
+        if ((movimiento != null) && (movimiento.getIdMovimiento() > 0) && (movimiento.getConcepto() != null)
+                && (!movimiento.getConcepto().isBlank()) && (movimiento.getCantidad() > 0) && (movimiento.getFecha() != null)
+                && (movimiento.getMetodoPago() != null) && (!movimiento.getMetodoPago().isBlank())
+                && (movimiento.getIdCategoria() > 0)) {
             Movimiento anterior = findById(movimiento.getIdMovimiento());
-
-            Categoria catAnterior = (anterior != null) ? this.categoriaDAO.findById(anterior.getIdCategoria()) : null;
             Categoria catNueva = this.categoriaDAO.findById(movimiento.getIdCategoria());
 
-            if (catAnterior != null && catNueva != null && !esAhorroMeta(catAnterior) && !esAhorroMeta(catNueva)) {
-                double diferencia = efecto(catNueva.getTipo(), movimiento.getCantidad()) - efecto(catAnterior.getTipo(), anterior.getCantidad());
-                Connection con = ConnectionBD.getConnection();
+            if ((anterior != null) && (catNueva != null)) {
+                Categoria catAnterior = this.categoriaDAO.findById(anterior.getIdCategoria());
 
-                try (PreparedStatement psMov = con.prepareStatement(SQL_UPDATE);
-                     PreparedStatement psSaldo = con.prepareStatement(SQL_UPDATE_SALDO)) {
+                if ((catAnterior != null) && (!CategoriaDAO.NOMBRE_AHORRO_META.equalsIgnoreCase(catAnterior.getNombre()))
+                        && (!CategoriaDAO.NOMBRE_AHORRO_META.equalsIgnoreCase(catNueva.getNombre()))) {
+                    // Efecto del movimiento nuevo y del antiguo sobre el saldo
+                    double efectoNuevo = movimiento.getCantidad();
+                    if (catNueva.getTipo() == TipoCategoria.GASTO) {
+                        efectoNuevo = -efectoNuevo;
+                    }
+                    double efectoAnterior = anterior.getCantidad();
+                    if (catAnterior.getTipo() == TipoCategoria.GASTO) {
+                        efectoAnterior = -efectoAnterior;
+                    }
+                    double diferencia = efectoNuevo - efectoAnterior;
 
-                    con.setAutoCommit(false);
-                    psMov.setString(1, movimiento.getConcepto().trim());
-                    psMov.setDouble(2, movimiento.getCantidad());
-                    psMov.setDate(3, Date.valueOf(movimiento.getFecha()));
-                    psMov.setBoolean(4, movimiento.isEsFijo());
-                    psMov.setString(5, movimiento.getMetodoPago().trim());
-                    psMov.setInt(6, movimiento.getIdCategoria());
-                    psMov.setInt(7, movimiento.getIdMovimiento());
-                    psMov.executeUpdate();
+                    Connection con = ConnectionBD.getConnection();
+                    try (PreparedStatement psSaldo = con.prepareStatement(SQL_UPDATE_SALDO);
+                         PreparedStatement psMov = con.prepareStatement(SQL_UPDATE)) {
 
-                    psSaldo.setDouble(1, diferencia);
-                    psSaldo.setInt(2, anterior.getIdCuenta());
-                    psSaldo.executeUpdate();
+                        con.setAutoCommit(false);
 
-                    con.commit();
-                    updated = true;
-                } catch (SQLException e) {
-                    deshacer(con);
-                    throw new RuntimeException(e);
-                } finally {
-                    restaurarAutoCommit(con);
+                        // Paso 1: corregir el saldo con la diferencia (si quedara negativo, no cambia ninguna fila)
+                        psSaldo.setDouble(1, diferencia);
+                        psSaldo.setInt(2, anterior.getIdCuenta());
+                        psSaldo.setDouble(3, diferencia);
+
+                        if (psSaldo.executeUpdate() == 1) {
+                            // Paso 2: actualizar el movimiento
+                            psMov.setString(1, movimiento.getConcepto().trim());
+                            psMov.setDouble(2, movimiento.getCantidad());
+                            psMov.setDate(3, Date.valueOf(movimiento.getFecha()));
+                            psMov.setBoolean(4, movimiento.isEsFijo());
+                            psMov.setString(5, movimiento.getMetodoPago().trim());
+                            psMov.setInt(6, movimiento.getIdCategoria());
+                            psMov.setInt(7, movimiento.getIdMovimiento());
+                            psMov.executeUpdate();
+
+                            con.commit();
+                            updated = true;
+                        }
+                        con.setAutoCommit(true);
+                    } catch (SQLException e) {
+                        con.rollback();
+                        con.setAutoCommit(true);
+                        throw e;
+                    }
                 }
             }
         }
@@ -222,76 +413,53 @@ public class MovimientoDAO {
     }
 
     /**
-     * Elimina un movimiento y devuelve su efecto al saldo, todo en una TRANSACCIÓN.
-     * No se pueden borrar movimientos de "Ahorro a Meta" (descuadrarían la meta).
-     * @return true si se eliminó, false si no existe o no se puede borrar
+     * Método con el que eliminamos un movimiento y devolvemos su efecto al saldo, todo en una única TRANSACCIÓN.
+     * Control de integridad: no se pueden borrar los movimientos de "Ahorro a Meta" (descuadrarían la meta)
+     * y el saldo de la cuenta nunca puede quedar negativo (por ejemplo, al borrar un ingreso que ya se ha gastado).
+     * @param idMovimiento Id del movimiento a eliminar
+     * @return Devuelve false si no se ha eliminado (no existe, no se puede borrar o saldo insuficiente) o true si se ha eliminado correctamente
+     * @throws SQLException Si falla la transacción, después de haber hecho el rollback
      */
-    public boolean delete(int idMovimiento) {
+    public boolean delete(int idMovimiento) throws SQLException {
         boolean deleted = false;
         Movimiento anterior = findById(idMovimiento);
 
-        Categoria categoria = (anterior != null) ? this.categoriaDAO.findById(anterior.getIdCategoria()) : null;
+        if (anterior != null) {
+            Categoria categoria = this.categoriaDAO.findById(anterior.getIdCategoria());
 
-        if (categoria != null && !esAhorroMeta(categoria)) {
-            Connection con = ConnectionBD.getConnection();
+            if ((categoria != null) && (!CategoriaDAO.NOMBRE_AHORRO_META.equalsIgnoreCase(categoria.getNombre()))) {
+                // Al borrar un gasto se devuelve el dinero y al borrar un ingreso se quita
+                double devolucion = anterior.getCantidad();
+                if (categoria.getTipo() == TipoCategoria.INGRESO) {
+                    devolucion = -devolucion;
+                }
+                Connection con = ConnectionBD.getConnection();
+                try (PreparedStatement psSaldo = con.prepareStatement(SQL_UPDATE_SALDO);
+                     PreparedStatement psMov = con.prepareStatement(SQL_DELETE)) {
 
-            try (PreparedStatement psMov = con.prepareStatement(SQL_DELETE);
-                 PreparedStatement psSaldo = con.prepareStatement(SQL_UPDATE_SALDO)) {
+                    con.setAutoCommit(false);
 
-                con.setAutoCommit(false);
-                psMov.setInt(1, idMovimiento);
-                psMov.executeUpdate();
+                    // Paso 1: devolver el efecto al saldo (si quedara negativo, no cambia ninguna fila)
+                    psSaldo.setDouble(1, devolucion);
+                    psSaldo.setInt(2, anterior.getIdCuenta());
+                    psSaldo.setDouble(3, devolucion);
 
-                psSaldo.setDouble(1, -efecto(categoria.getTipo(), anterior.getCantidad()));
-                psSaldo.setInt(2, anterior.getIdCuenta());
-                psSaldo.executeUpdate();
+                    if (psSaldo.executeUpdate() == 1) {
+                        // Paso 2: borrar el movimiento
+                        psMov.setInt(1, idMovimiento);
+                        psMov.executeUpdate();
 
-                con.commit();
-                deleted = true;
-            } catch (SQLException e) {
-                deshacer(con);
-                throw new RuntimeException(e);
-            } finally {
-                restaurarAutoCommit(con);
+                        con.commit();
+                        deleted = true;
+                    }
+                    con.setAutoCommit(true);
+                } catch (SQLException e) {
+                    con.rollback();
+                    con.setAutoCommit(true);
+                    throw e;
+                }
             }
         }
         return deleted;
-    }
-
-    // ---------------------- Métodos privados ----------------------
-
-    /** Datos obligatorios comunes a insertar y actualizar. */
-    private boolean esValido(Movimiento m) {
-        return m != null && m.getConcepto() != null && !m.getConcepto().isBlank()
-                && m.getCantidad() > 0 && m.getFecha() != null
-                && m.getMetodoPago() != null && !m.getMetodoPago().isBlank()
-                && m.getIdCategoria() > 0;
-    }
-
-    /** Efecto de un movimiento en el saldo: los gastos restan y los ingresos suman. */
-    private double efecto(TipoCategoria tipo, double cantidad) {
-        return (tipo == TipoCategoria.GASTO) ? -cantidad : cantidad;
-    }
-
-    private boolean esAhorroMeta(Categoria categoria) {
-        return CategoriaDAO.NOMBRE_AHORRO_META.equalsIgnoreCase(categoria.getNombre());
-    }
-
-    /** Deshace la transacción en curso. */
-    private void deshacer(Connection con) {
-        try {
-            con.rollback();
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    /** Devuelve la conexión compartida a su modo normal (la conexión es un Singleton, no se cierra). */
-    private void restaurarAutoCommit(Connection con) {
-        try {
-            con.setAutoCommit(true);
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
-        }
     }
 }
