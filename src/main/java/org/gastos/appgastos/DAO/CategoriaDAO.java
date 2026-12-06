@@ -18,10 +18,9 @@ public class CategoriaDAO {
     private static final String SQL_FIND_BY_TIPO = "SELECT idCategoria, nombre, tipo FROM categoria WHERE tipo = ? ORDER BY nombre";
     private static final String SQL_FIND_BY_NOMBRE = "SELECT idCategoria, nombre, tipo FROM categoria WHERE nombre = ? AND tipo = ?";
     private static final String SQL_ADD = "INSERT INTO categoria (nombre, tipo) VALUES (?, ?)";
-    private static final String SQL_UPDATE = "UPDATE categoria SET nombre = ?, tipo = ? WHERE idCategoria = ? AND nombre <> ? " + // Sirve para aclarar que el nombre es distinto de la constante
-                                             "AND (tipo = ? OR NOT EXISTS (SELECT 1 FROM movimiento m WHERE m.idCategoria = ?))"; // Quiere decir que no existe ningun movimiento con esta categoría
-    private static final String SQL_DELETE = "DELETE FROM categoria WHERE idCategoria = ? AND nombre <> ? " +
-                                             "AND NOT EXISTS (SELECT 1 FROM movimiento m WHERE m.idCategoria = ?)";
+    private static final String SQL_UPDATE = "UPDATE categoria SET nombre = ?, tipo = ? WHERE idCategoria = ? AND nombre <> ?";
+    private static final String SQL_DELETE = "DELETE FROM categoria WHERE idCategoria = ? AND nombre <> ?";
+    private static final String SQL_COUNT_MOVIMIENTOS_TOTAL = "SELECT COUNT(*) FROM movimiento WHERE idCategoria = ?";
     private static final String SQL_COUNT_MOVIMIENTOS = "SELECT COUNT(*) FROM movimiento WHERE idCategoria = ? AND idCuenta = ?";
 
     /**
@@ -152,14 +151,14 @@ public class CategoriaDAO {
         if ((categoria != null) && (categoria.getIdCategoria() > 0) && (categoria.getNombre() != null)
                 && (!categoria.getNombre().isBlank()) && (categoria.getTipo() != null)) {
             Categoria repetida = findByNombre(categoria.getNombre(), categoria.getTipo());
-            if ((repetida == null) || (repetida.getIdCategoria() == categoria.getIdCategoria())) {
+            Categoria anterior = findById(categoria.getIdCategoria());
+            if ((anterior != null) && ((repetida == null) || (repetida.getIdCategoria() == categoria.getIdCategoria()))
+                    && ((anterior.getTipo() == categoria.getTipo()) || (contarMovimientos(categoria.getIdCategoria()) == 0))) {
                 try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_UPDATE)) {
                     ps.setString(1, categoria.getNombre().trim());
                     ps.setString(2, categoria.getTipo().name());
                     ps.setInt(3, categoria.getIdCategoria());
                     ps.setString(4, NOMBRE_AHORRO_META);
-                    ps.setString(5, categoria.getTipo().name());
-                    ps.setInt(6, categoria.getIdCategoria());
                     updated = ps.executeUpdate() > 0;
                 } catch (SQLException e) {
                     throw new RuntimeException(e);
@@ -171,17 +170,16 @@ public class CategoriaDAO {
 
     /**
      * Método con el que eliminamos una categoría.
-     * no se puede borrar "Ahorro a Meta" ni una categoría que tenga movimientos asociados.
+     * Control de integridad: no se puede borrar "Ahorro a Meta" ni una categoría que tenga movimientos asociados.
      * @param idCategoria Id de la categoría a eliminar
      * @return Devuelve false si no se ha eliminado o true si se ha eliminado correctamente
      */
     public boolean delete(int idCategoria) {
         boolean deleted = false;
-        if (idCategoria > 0) {
+        if ((idCategoria > 0) && (contarMovimientos(idCategoria) == 0)) {
             try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_DELETE)) {
                 ps.setInt(1, idCategoria);
                 ps.setString(2, NOMBRE_AHORRO_META);
-                ps.setInt(3, idCategoria);
                 deleted = ps.executeUpdate() > 0;
             } catch (SQLException e) {
                 throw new RuntimeException(e);
@@ -202,6 +200,26 @@ public class CategoriaDAO {
         try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_COUNT_MOVIMIENTOS)) {
             ps.setInt(1, idCategoria);
             ps.setInt(2, idCuenta);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                total = rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return total;
+    }
+
+    /**
+     * Método con el que contamos todos los movimientos que pertenecen a una categoría (de todas las cuentas).
+     * Lo usan update y delete para el control de integridad.
+     * @param idCategoria Id de la categoría
+     * @return Devuelve el número de movimientos (0 si no tiene ninguno)
+     */
+    public int contarMovimientos(int idCategoria) {
+        int total = 0;
+        try (PreparedStatement ps = ConnectionBD.getConnection().prepareStatement(SQL_COUNT_MOVIMIENTOS_TOTAL)) {
+            ps.setInt(1, idCategoria);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 total = rs.getInt(1);
