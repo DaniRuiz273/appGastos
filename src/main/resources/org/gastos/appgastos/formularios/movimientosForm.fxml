@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefWidth="460.0" spacing="20.0" style="-fx-background-color: white;" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:controller="org.gastos.appgastos.controllers.formularios.MovimientosFormController">
+    <padding>
+        <Insets bottom="25.0" left="25.0" right="25.0" top="25.0" />
+    </padding>
+    <children>
+        <Label style="-fx-font-size: 22px; -fx-text-fill: #00838f;" text="Movimiento" />
+
+        <GridPane hgap="15.0" vgap="14.0">
+            <columnConstraints>
+                <ColumnConstraints minWidth="110.0" prefWidth="110.0" />
+                <ColumnConstraints hgrow="ALWAYS" />
+            </columnConstraints>
+            <children>
+                <Label style="-fx-text-fill: #607d8b;" text="Concepto" />
+                <TextField fx:id="txtConcepto" promptText="Por ejemplo: Compra semanal" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" GridPane.columnIndex="1" />
+
+                <Label style="-fx-text-fill: #607d8b;" text="Cantidad (€)" GridPane.rowIndex="1" />
+                <TextField fx:id="txtCantidad" promptText="0.00" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+
+                <Label style="-fx-text-fill: #607d8b;" text="Fecha" GridPane.rowIndex="2" />
+                <DatePicker fx:id="dpFecha" maxWidth="1.7976931348623157E308" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+
+                <Label style="-fx-text-fill: #607d8b;" text="Tipo" GridPane.rowIndex="3" />
+                <ComboBox fx:id="cmbTipo" maxWidth="1.7976931348623157E308" promptText="Ingreso o gasto" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+
+                <Label style="-fx-text-fill: #607d8b;" text="Categoría" GridPane.rowIndex="4" />
+                <ComboBox fx:id="cmbCategoria" maxWidth="1.7976931348623157E308" promptText="Elige primero el tipo" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+
+                <Label style="-fx-text-fill: #607d8b;" text="Método de pago" GridPane.rowIndex="5" />
+                <ComboBox fx:id="cmbMetodoPago" maxWidth="1.7976931348623157E308" promptText="Elige un método" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+
+                <CheckBox fx:id="chkFijo" style="-fx-text-fill: #004d5a;" text="Movimiento fijo (se repite cada mes)" GridPane.columnIndex="1" GridPane.rowIndex="6" />
+            </children>
+        </GridPane>
+
+        <HBox alignment="CENTER_RIGHT" spacing="10.0">
+            <children>
+                <Region HBox.hgrow="ALWAYS" />
+                <Button fx:id="btnCancelar" onAction="#cancelar" style="-fx-background-color: #e0f7fa; -fx-text-fill: #004d5a; -fx-background-radius: 6; -fx-padding: 6 16 6 16; -fx-cursor: hand;" text="Cancelar" />
+                <Button fx:id="btnGuardar" onAction="#guardarMovimiento" style="-fx-background-color: #00838f; -fx-text-fill: white; -fx-background-radius: 6; -fx-padding: 6 16 6 16; -fx-cursor: hand;" text="Guardar" />
+            </children>
+        </HBox>
+    </children>
+</VBox>
