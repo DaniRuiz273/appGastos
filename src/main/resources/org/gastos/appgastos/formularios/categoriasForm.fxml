@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefWidth="420.0" spacing="20.0" style="-fx-background-color: white;" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:controller="org.gastos.appgastos.controllers.formularios.CategoriasFormController">
+    <padding>
+        <Insets bottom="25.0" left="25.0" right="25.0" top="25.0" />
+    </padding>
+    <children>
+        <Label style="-fx-font-size: 22px; -fx-text-fill: #00838f;" text="Categoría" />
+
+        <GridPane hgap="15.0" vgap="15.0">
+            <columnConstraints>
+                <ColumnConstraints minWidth="70.0" prefWidth="70.0" />
+                <ColumnConstraints hgrow="ALWAYS" />
+            </columnConstraints>
+            <children>
+                <Label style="-fx-text-fill: #607d8b;" text="Nombre" />
+                <TextField fx:id="txtNombre" promptText="Nombre de la categoría" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" GridPane.columnIndex="1" />
+                <Label style="-fx-text-fill: #607d8b;" text="Tipo" GridPane.rowIndex="1" />
+                <ComboBox fx:id="cmbTipo" maxWidth="1.7976931348623157E308" promptText="Elige un tipo" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+            </children>
+        </GridPane>
+
+        <HBox alignment="CENTER_RIGHT" spacing="10.0">
+            <children>
+                <Region HBox.hgrow="ALWAYS" />
+                <Button fx:id="btnCancelar" onAction="#cancelar" style="-fx-background-color: #e0f7fa; -fx-text-fill: #004d5a; -fx-background-radius: 6; -fx-padding: 6 16 6 16; -fx-cursor: hand;" text="Cancelar" />
+                <Button fx:id="btnGuardar" onAction="#guardarCategoria" style="-fx-background-color: #00838f; -fx-text-fill: white; -fx-background-radius: 6; -fx-padding: 6 16 6 16; -fx-cursor: hand;" text="Guardar" />
+            </children>
+        </HBox>
+    </children>
+</VBox>

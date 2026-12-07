@@ -3,6 +3,7 @@ public class Categoria {
     private int idCategoria;
     private String nombre;
     private TipoCategoria tipo;
+    private int totalMovimientos;
 
     public Categoria () {}
 
@@ -34,6 +35,14 @@ public class Categoria {
 
     public void setTipo(TipoCategoria tipo) {
         this.tipo = tipo;
+    }
+
+    public int getTotalMovimientos() {
+        return totalMovimientos;
+    }
+
+    public void setTotalMovimientos(int totalMovimientos) {
+        this.totalMovimientos = totalMovimientos;
     }
 
     @Override
