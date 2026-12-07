@@ -8,6 +8,7 @@ module org.gastos.appgastos {
     opens org.gastos.appgastos.controllers to javafx.fxml;
     opens org.gastos.appgastos.entity to javafx.base;
     opens org.gastos.appgastos.dataAccess to java.xml.bind;
+    opens org.gastos.appgastos.controllers.formularios to javafx.fxml;
 
     exports org.gastos.appgastos;
     exports org.gastos.appgastos.dataAccess;
