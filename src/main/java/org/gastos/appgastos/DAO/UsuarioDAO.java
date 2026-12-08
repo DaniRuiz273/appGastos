@@ -20,6 +20,11 @@ public class UsuarioDAO {
     private static final String SQL_UPDATE = "UPDATE usuario SET nombre = ?, email = ?, password = ? WHERE idUsuario = ?";
     private static final String SQL_DELETE = "DELETE FROM usuario WHERE idUsuario = ?";
 
+    /**
+     * método que sirve para obtener todos los usuarios de la base de datos.
+     * @return
+     * @throws SQLException
+     */
     public List<Usuario> getAll() throws SQLException {
         List<Usuario> resultado = new ArrayList<>();
         Connection conn = ConnectionBD.getConnection();
@@ -41,6 +46,12 @@ public class UsuarioDAO {
         return resultado;
     }
 
+    /**
+     * método que sirvepara buscar a un usuario por su ID
+     * @param idUsuario
+     * @return
+     * @throws SQLException
+     */
     public Usuario getByID(int idUsuario) throws SQLException {
         Usuario resultado = null;
         Connection conn = ConnectionBD.getConnection();
@@ -62,6 +73,12 @@ public class UsuarioDAO {
         return resultado;
     }
 
+    /**
+     * método que sirve para obtener a un usuario por su Email.
+     * @param email
+     * @return
+     * @throws SQLException
+     */
     public Usuario getByEmail(String email) throws SQLException {
         Usuario resultado = null;
         Connection conn = ConnectionBD.getConnection();
@@ -83,6 +100,13 @@ public class UsuarioDAO {
         return resultado;
     }
 
+    /**
+     * método que nos comprueba si los datos que hemos puesto al intentar iniciar sesión son correctos, si no lo son, nos devuelve null.
+     * @param email
+     * @param password
+     * @return
+     * @throws SQLException
+     */
     public Usuario login(String email, String password) throws SQLException {
         Usuario resultado = null;
         Connection conn = ConnectionBD.getConnection();
@@ -105,6 +129,12 @@ public class UsuarioDAO {
         return resultado;
     }
 
+    /**
+     * método que sirve para guardar un usuario nuevo.
+     * @param u
+     * @return
+     * @throws SQLException
+     */
     public boolean save(Usuario u) throws SQLException {
         Connection conn = ConnectionBD.getConnection();
         if (conn == null) {
@@ -121,6 +151,12 @@ public class UsuarioDAO {
         return true;
     }
 
+    /**
+     * método que sirve para actualizar/modificar un usuario que ya existe.
+     * @param u
+     * @return
+     * @throws SQLException
+     */
     public boolean update(Usuario u) throws SQLException {
         Connection conn = ConnectionBD.getConnection();
         if (conn == null) {
@@ -138,6 +174,12 @@ public class UsuarioDAO {
         return true;
     }
 
+    /**
+     * método que sirve para eliminar a un usuario.
+     * @param u
+     * @return
+     * @throws SQLException
+     */
     public boolean delete(Usuario u) throws SQLException {
         Connection conn = ConnectionBD.getConnection();
         if (conn == null) {
