@@ -18,6 +18,11 @@ public class CuentaDAO {
     private static final String SQL_UPDATE = "UPDATE cuenta SET saldo_actual = ?, idUsuario = ? WHERE idCuenta = ?";
     private static final String SQL_DELETE = "DELETE FROM cuenta WHERE idCuenta = ?";
 
+    /**
+     * método igual que el de UsuarioDAO, pero este lo hace con las cuentas en vez de con los usuarios.
+     * @return
+     * @throws SQLException
+     */
     public List<Cuenta> getAll() throws SQLException {
         List<Cuenta> resultado = new ArrayList<>();
         Connection conn = ConnectionBD.getConnection();
@@ -38,6 +43,12 @@ public class CuentaDAO {
         return resultado;
     }
 
+    /**
+     * método que nos busca una cuenta por su ID
+     * @param idCuenta
+     * @return
+     * @throws SQLException
+     */
     public Cuenta getByID(int idCuenta) throws SQLException {
         Cuenta resultado = null;
         Connection conn = ConnectionBD.getConnection();
@@ -58,6 +69,12 @@ public class CuentaDAO {
         return resultado;
     }
 
+    /**
+     * método que sirve para encontrar la cuenta que pertenece a un Usuario determinado.
+     * @param idUsuario
+     * @return
+     * @throws SQLException
+     */
     public Cuenta getByUsuario(int idUsuario) throws SQLException {
         Cuenta resultado = null;
         Connection conn = ConnectionBD.getConnection();
@@ -78,6 +95,12 @@ public class CuentaDAO {
         return resultado;
     }
 
+    /**
+     * método que sirve para crear una cuenta nueva.
+     * @param c
+     * @return
+     * @throws SQLException
+     */
     public boolean save(Cuenta c) throws SQLException {
         Connection conn = ConnectionBD.getConnection();
         if (conn == null) {
@@ -93,6 +116,12 @@ public class CuentaDAO {
         return true;
     }
 
+    /**
+     * método para modificar una cuenta ya existente.
+     * @param c
+     * @return
+     * @throws SQLException
+     */
     public boolean update(Cuenta c) throws SQLException {
         Connection conn = ConnectionBD.getConnection();
         if (conn == null) {
@@ -109,6 +138,12 @@ public class CuentaDAO {
         return true;
     }
 
+    /**
+     * método que sirve para eliminar una cuenta ya existente.
+     * @param c
+     * @return
+     * @throws SQLException
+     */
     public boolean delete(Cuenta c) throws SQLException {
         Connection conn = ConnectionBD.getConnection();
         if (conn == null) {
