@@ -48,6 +48,11 @@ public class CategoriasFormController {
             return;
         }
 
+        if (this.txtNombre.getText().trim().equalsIgnoreCase(CategoriaDAO.NOMBRE_AHORRO_META)) {
+            Alertas.advertencia("Nombre reservado", "Ese nombre lo usa el sistema y no se puede utilizar.");
+            return;
+        }
+
         boolean guardada;
         if (this.categoria == null) {
             Categoria categoriaNueva = new Categoria(0, this.txtNombre.getText().trim(), this.cmbTipo.getValue());

@@ -46,7 +46,7 @@ public class PrincipalController {
         try {
             Cuenta cuenta = new CuentaDAO().getByID(Sesion.getCuenta().getIdCuenta());
             if (cuenta != null) {
-                lblSaldo.setText("Saldo: " + cuenta.getSaldoActual() + " €");
+                this.lblSaldo.setText("Saldo: " + String.format("%.2f", cuenta.getSaldoActual()) + " €");
             }
         } catch (SQLException e) {
             mostrarError("No se pudo leer el saldo: " + e.getMessage());

@@ -58,6 +58,14 @@ public class RegistroController {
             mostrarError("El saldo inicial no puede ser negativo");
             return;
         }
+        if (Double.isNaN(saldoInicial) || Double.isInfinite(saldoInicial)) {
+            mostrarError("El saldo inicial debe ser un número");
+            return;
+        }
+        if (saldoInicial > 99999999.99) {
+            mostrarError("El saldo inicial es demasiado grande");
+            return;
+        }
         try {
             UsuarioDAO usuarioDAO = new UsuarioDAO();
             if (usuarioDAO.getByEmail(email) != null) {
