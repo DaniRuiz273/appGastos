@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefWidth="440.0" spacing="15.0" style="-fx-background-color: white;" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:controller="org.gastos.appgastos.controllers.formularios.AportarFormController">
+    <padding>
+        <Insets bottom="25.0" left="25.0" right="25.0" top="25.0" />
+    </padding>
+    <children>
+        <Label style="-fx-font-size: 22px; -fx-text-fill: #00838f;" text="Aportar dinero" />
+
+        <VBox spacing="4.0">
+            <children>
+                <Label fx:id="lblMeta" style="-fx-font-size: 16px; -fx-text-fill: #004d5a;" />
+                <Label fx:id="lblFalta" style="-fx-text-fill: #607d8b;" wrapText="true" />
+            </children>
+        </VBox>
+
+        <VBox spacing="6.0">
+            <children>
+                <Label style="-fx-text-fill: #607d8b;" text="Cantidad a aportar (€)" />
+                <TextField fx:id="txtCantidad" promptText="0.00" style="-fx-background-radius: 6; -fx-border-color: #b2ebf2; -fx-border-radius: 6;" />
+                <Label style="-fx-text-fill: #607d8b; -fx-font-size: 12px;" text="El dinero se restará de tu saldo y quedará registrado como un gasto." wrapText="true" />
+            </children>
+        </VBox>
+
+        <HBox alignment="CENTER_RIGHT" spacing="10.0">
+            <children>
+                <Region HBox.hgrow="ALWAYS" />
+                <Button fx:id="btnCancelar" onAction="#cancelar" style="-fx-background-color: #e0f7fa; -fx-text-fill: #004d5a; -fx-background-radius: 6; -fx-padding: 6 16 6 16; -fx-cursor: hand;" text="Cancelar" />
+                <Button fx:id="btnAportar" onAction="#aportar" style="-fx-background-color: #00838f; -fx-text-fill: white; -fx-background-radius: 6; -fx-padding: 6 16 6 16; -fx-cursor: hand;" text="Aportar" />
+            </children>
+        </HBox>
+    </children>
+</VBox>
