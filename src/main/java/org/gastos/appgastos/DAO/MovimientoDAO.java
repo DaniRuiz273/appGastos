@@ -303,7 +303,7 @@ public class MovimientoDAO {
                 }
                 Connection con = ConnectionBD.getConnection();
                 try (PreparedStatement psSaldo = con.prepareStatement(SQL_UPDATE_SALDO);
-                     PreparedStatement psMov = con.prepareStatement(SQL_ADD, Statement.RETURN_GENERATED_KEYS)) {
+                     PreparedStatement psMov = con.prepareStatement(SQL_ADD, Statement.RETURN_GENERATED_KEYS)) { // Cojo el ID del movimiento que acabo de generar al ejecutar el INSERT
 
                     con.setAutoCommit(false);
 
@@ -322,10 +322,8 @@ public class MovimientoDAO {
                         psMov.setInt(6, movimiento.getIdCuenta());
                         psMov.setInt(7, movimiento.getIdCategoria());
                         psMov.executeUpdate();
-                        ResultSet keys = psMov.getGeneratedKeys();
-                        if (keys.next()) {
-                            movimiento.setIdMovimiento(keys.getInt(1));
-                        }
+                        ResultSet keys = psMov.getGeneratedKeys(); // Recogemos el ID generado
+                        if (keys.next()) movimiento.setIdMovimiento(keys.getInt(1)); // Si MySQL ha generado un ID para el nuevo movimiento, lo leemos de la primera columna y se lo asignamos al objeto
 
                         con.commit();
                         added = true;
@@ -382,9 +380,9 @@ public class MovimientoDAO {
                         con.setAutoCommit(false);
 
                         // Paso 1: corregir el saldo con la diferencia (si quedara negativo, no cambia ninguna fila)
-                        psSaldo.setDouble(1, diferencia);
-                        psSaldo.setInt(2, anterior.getIdCuenta());
-                        psSaldo.setDouble(3, diferencia);
+                        psSaldo.setDouble(1, diferencia); // Es la cantidad que sumamos o restamos del saldo de la cuenta
+                        psSaldo.setInt(2, anterior.getIdCuenta()); // Es el ID de la cuenta que vamos a modificar
+                        psSaldo.setDouble(3, diferencia); // Es para que antes de aplicar los cambios el saldo no sea negativo
 
                         if (psSaldo.executeUpdate() == 1) {
                             // Paso 2: actualizar el movimiento
